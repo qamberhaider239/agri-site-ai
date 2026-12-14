@@ -58,6 +58,52 @@ SENSOR_FEATURES = [
 ]
 
 
+def export_logistic_regression_to_json(
+    pipeline: Pipeline,
+    feature_names: list[str],
+    class_names: list[str],
+    feature_importances: dict[str, float],
+) -> dict[str, Any]:
+    scaler: StandardScaler = pipeline.named_steps["scaler"]
+    clf: LogisticRegression = pipeline.named_steps["clf"]
+    return {
+        "model_type": "LogisticRegression",
+        "features": feature_names,
+        "classes": class_names,
+        "feature_importances": feature_importances,
+        "scaler_mean": [round(float(x), 6) for x in scaler.mean_],
+        "scaler_scale": [round(float(x), 6) for x in scaler.scale_],
+        "coef": [[round(float(v), 6) for v in row] for row in clf.coef_],
+        "intercept": [round(float(v), 6) for v in clf.intercept_],
+    }
+
+
+def export_mlp_to_json(
+    pipeline: Pipeline,
+    feature_names: list[str],
+    class_names: list[str],
+    feature_importances: dict[str, float],
+) -> dict[str, Any]:
+    scaler: StandardScaler = pipeline.named_steps["scaler"]
+    clf: MLPClassifier = pipeline.named_steps["clf"]
+    return {
+        "model_type": "MLPClassifier",
+        "activation": clf.activation,
+        "features": feature_names,
+        "classes": class_names,
+        "feature_importances": feature_importances,
+        "scaler_mean": [round(float(x), 6) for x in scaler.mean_],
+        "scaler_scale": [round(float(x), 6) for x in scaler.scale_],
+        "coefs": [
+            [[round(float(v), 6) for v in row] for row in layer]
+            for layer in clf.coefs_
+        ],
+        "intercepts": [
+            [round(float(v), 6) for v in vec] for vec in clf.intercepts_
+        ],
+    }
+
+
 def export_random_forest_to_json(
     rf: RandomForestClassifier,
     feature_names: list[str],
@@ -67,7 +113,6 @@ def export_random_forest_to_json(
     trees = []
     for estimator in rf.estimators_:
         t = estimator.tree_
-        # Store normalized class probability vector at each leaf
         raw_vals = t.value.squeeze(axis=1)
         row_sums = np.maximum(raw_vals.sum(axis=1, keepdims=True), 1e-9)
         probs = np.round(raw_vals / row_sums, 4).tolist()
@@ -200,6 +245,24 @@ def save_comparison_plot(
     plt.close(fig)
 
 
+def export_best_model(
+    best_name: str,
+    best_model: Any,
+    rf_model: RandomForestClassifier,
+    features: list[str],
+    classes: list[str],
+) -> tuple[dict[str, Any], dict[str, float]]:
+    importances = {
+        feat: round(float(imp), 4)
+        for feat, imp in zip(features, rf_model.feature_importances_)
+    }
+    if best_name == "Logistic Regression":
+        return export_logistic_regression_to_json(best_model, features, classes, importances), importances
+    if best_name == "Neural Net (MLP)":
+        return export_mlp_to_json(best_model, features, classes, importances), importances
+    return export_random_forest_to_json(rf_model, features, classes), importances
+
+
 def main() -> None:
     MODELS_OUT_DIR.mkdir(parents=True, exist_ok=True)
     METRICS_OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -233,11 +296,15 @@ def main() -> None:
         Xs_train, Xs_test, ys_train, ys_test, SENSOR_CLASSES, sensor_candidates
     )
 
-    # Export Random Forest specifically for exact JSON tree inference on Vercel
-    sensor_rf = sensor_candidates["Random Forest"]
-    sensor_export = export_random_forest_to_json(sensor_rf, SENSOR_FEATURES, SENSOR_CLASSES)
+    sensor_export, sensor_importances = export_best_model(
+        sensor_best_info["best_model"],
+        sensor_best_model,
+        sensor_candidates["Random Forest"],
+        SENSOR_FEATURES,
+        SENSOR_CLASSES,
+    )
     with open(MODELS_OUT_DIR / "sensor_model.json", "w", encoding="utf-8") as f:
-        json.dump(sensor_export, f)
+        json.dump(sensor_export, f, separators=(",", ":"))
 
     # 2. Image Model Pipeline
     img_rows = []
@@ -270,10 +337,15 @@ def main() -> None:
         Xi_train, Xi_test, yi_train, yi_test, IMAGE_CLASSES, image_candidates
     )
 
-    image_rf = image_candidates["Random Forest"]
-    image_export = export_random_forest_to_json(image_rf, IMAGE_FEATURE_NAMES, IMAGE_CLASSES)
+    image_export, image_importances = export_best_model(
+        image_best_info["best_model"],
+        image_best_model,
+        image_candidates["Random Forest"],
+        IMAGE_FEATURE_NAMES,
+        IMAGE_CLASSES,
+    )
     with open(MODELS_OUT_DIR / "image_model.json", "w", encoding="utf-8") as f:
-        json.dump(image_export, f)
+        json.dump(image_export, f, separators=(",", ":"))
 
     # 3. Save evaluation plots & summary JSON
     save_confusion_matrix_plot(
@@ -293,7 +365,7 @@ def main() -> None:
             "classes": SENSOR_CLASSES,
             "models": sensor_results,
             "best_model": sensor_best_info["best_model"],
-            "feature_importances": sensor_export["feature_importances"],
+            "feature_importances": sensor_importances,
             "confusion_matrix": sensor_cm.tolist(),
         },
         "image_pipeline": {
@@ -304,7 +376,7 @@ def main() -> None:
             "classes": IMAGE_CLASSES,
             "models": image_results,
             "best_model": image_best_info["best_model"],
-            "feature_importances": image_export["feature_importances"],
+            "feature_importances": image_importances,
             "confusion_matrix": image_cm.tolist(),
         },
     }
@@ -315,10 +387,11 @@ def main() -> None:
     print("=== Sensor Model Comparison ===")
     for r in sensor_results:
         print(f"  {r['name']:22s} acc={r['accuracy']:.4f} f1={r['f1_macro']:.4f}")
+    print(f"Exported sensor model: {sensor_export['model_type']}")
     print("\n=== Image Model Comparison ===")
     for r in image_results:
         print(f"  {r['name']:22s} acc={r['accuracy']:.4f} f1={r['f1_macro']:.4f}")
-    print(f"\nExported models to {MODELS_OUT_DIR}")
+    print(f"Exported image model: {image_export['model_type']}")
 
 
 if __name__ == "__main__":

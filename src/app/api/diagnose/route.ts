@@ -3,19 +3,19 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   combineAssessments,
-  predictRandomForest,
-  RandomForestModel,
+  ExportedMLModel,
+  predictModel,
   SensorInput,
   sensorInputToVector,
 } from "@/lib/rfInference";
 
-let cachedSensorModel: RandomForestModel | null = null;
-let cachedImageModel: RandomForestModel | null = null;
+let cachedSensorModel: ExportedMLModel | null = null;
+let cachedImageModel: ExportedMLModel | null = null;
 
-function loadModel(filename: string): RandomForestModel {
+function loadModel(filename: string): ExportedMLModel {
   const filePath = path.join(process.cwd(), "public", "models", filename);
   const raw = fs.readFileSync(filePath, "utf-8");
-  return JSON.parse(raw) as RandomForestModel;
+  return JSON.parse(raw) as ExportedMLModel;
 }
 
 function getModels() {
@@ -38,13 +38,13 @@ export async function POST(request: Request) {
     const { sensorModel, imageModel } = getModels();
 
     const sensorPrediction = body.sensorReading
-      ? predictRandomForest(sensorModel, sensorInputToVector(body.sensorReading))
+      ? predictModel(sensorModel, sensorInputToVector(body.sensorReading))
       : null;
 
     const imagePrediction =
       Array.isArray(body.imageFeatures) &&
       body.imageFeatures.length === imageModel.features.length
-        ? predictRandomForest(imageModel, body.imageFeatures)
+        ? predictModel(imageModel, body.imageFeatures)
         : null;
 
     const combined = combineAssessments(imagePrediction, sensorPrediction);

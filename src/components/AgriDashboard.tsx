@@ -390,7 +390,7 @@ export default function AgriDashboard({ trainingSummary }: Props) {
                         1. Crop &amp; Field Vision Model
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Random Forest trained on 900 crop images (16 agronomic CV features)
+                        Neural Net (MLP) trained on 900 crop images (16 agronomic CV features)
                       </p>
                     </div>
                   </div>
@@ -543,7 +543,7 @@ export default function AgriDashboard({ trainingSummary }: Props) {
                         2. Field Sensor &amp; Climate Model
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Random Forest trained on 2,400 soil &amp; microclimate telemetry rows
+                        Logistic Regression trained on 2,400 soil &amp; microclimate telemetry rows
                       </p>
                     </div>
                   </div>

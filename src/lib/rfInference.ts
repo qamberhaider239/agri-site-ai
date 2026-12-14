@@ -6,14 +6,42 @@ export interface DecisionTreeJson {
   value: number[][];
 }
 
+export interface LogisticRegressionModel {
+  model_type: "LogisticRegression";
+  features: string[];
+  classes: string[];
+  feature_importances: Record<string, number>;
+  scaler_mean: number[];
+  scaler_scale: number[];
+  coef: number[][];
+  intercept: number[];
+}
+
+export interface MLPClassifierModel {
+  model_type: "MLPClassifier";
+  activation: string;
+  features: string[];
+  classes: string[];
+  feature_importances: Record<string, number>;
+  scaler_mean: number[];
+  scaler_scale: number[];
+  coefs: number[][][];
+  intercepts: number[][];
+}
+
 export interface RandomForestModel {
-  model_type: string;
+  model_type: "RandomForestClassifier";
   n_estimators: number;
   features: string[];
   classes: string[];
   feature_importances: Record<string, number>;
   trees: DecisionTreeJson[];
 }
+
+export type ExportedMLModel =
+  | LogisticRegressionModel
+  | MLPClassifierModel
+  | RandomForestModel;
 
 export interface ClassProbability {
   label: string;
@@ -205,35 +233,75 @@ export const DIAGNOSIS_KB: Record<string, DiagnosisInfo> = {
   },
 };
 
-export function predictRandomForest(
-  model: RandomForestModel,
+function softmax(logits: number[]): number[] {
+  const maxLogit = Math.max(...logits);
+  const exps = logits.map((v) => Math.exp(v - maxLogit));
+  const sum = exps.reduce((acc, v) => acc + v, 0);
+  return exps.map((v) => v / Math.max(sum, 1e-12));
+}
+
+export function predictModel(
+  model: ExportedMLModel,
   featureVector: number[]
 ): ModelPrediction {
-  const nClasses = model.classes.length;
-  const probs = new Array<number>(nClasses).fill(0);
+  let rawProbs: number[];
 
-  for (const tree of model.trees) {
-    let node = 0;
-    while (tree.children_left[node] !== -1) {
-      const featIdx = tree.feature[node];
-      const threshold = tree.threshold[node];
-      if (featureVector[featIdx] <= threshold) {
-        node = tree.children_left[node];
-      } else {
-        node = tree.children_right[node];
+  if (model.model_type === "LogisticRegression") {
+    const z = featureVector.map(
+      (v, i) => (v - model.scaler_mean[i]) / Math.max(model.scaler_scale[i], 1e-9)
+    );
+    const logits = model.coef.map(
+      (row, cIdx) =>
+        row.reduce((sum, w, fIdx) => sum + w * z[fIdx], 0) +
+        model.intercept[cIdx]
+    );
+    rawProbs = softmax(logits);
+  } else if (model.model_type === "MLPClassifier") {
+    let act = featureVector.map(
+      (v, i) => (v - model.scaler_mean[i]) / Math.max(model.scaler_scale[i], 1e-9)
+    );
+    for (let layer = 0; layer < model.coefs.length; layer++) {
+      const weights = model.coefs[layer];
+      const bias = model.intercepts[layer];
+      const next = new Array<number>(bias.length).fill(0);
+      for (let j = 0; j < bias.length; j++) {
+        let sum = bias[j];
+        for (let i = 0; i < act.length; i++) {
+          sum += act[i] * weights[i][j];
+        }
+        next[j] = layer < model.coefs.length - 1 ? Math.max(0, sum) : sum;
+      }
+      act = next;
+    }
+    rawProbs = softmax(act);
+  } else {
+    const nClasses = model.classes.length;
+    const probs = new Array<number>(nClasses).fill(0);
+
+    for (const tree of model.trees) {
+      let node = 0;
+      while (tree.children_left[node] !== -1) {
+        const featIdx = tree.feature[node];
+        const threshold = tree.threshold[node];
+        if (featureVector[featIdx] <= threshold) {
+          node = tree.children_left[node];
+        } else {
+          node = tree.children_right[node];
+        }
+      }
+      const leafProbs = tree.value[node];
+      for (let i = 0; i < nClasses; i++) {
+        probs[i] += leafProbs[i];
       }
     }
-    const leafProbs = tree.value[node];
-    for (let i = 0; i < nClasses; i++) {
-      probs[i] += leafProbs[i];
-    }
+    const nTrees = Math.max(model.trees.length, 1);
+    rawProbs = probs.map((p) => p / nTrees);
   }
 
-  const nTrees = Math.max(model.trees.length, 1);
   const probabilities: ClassProbability[] = model.classes
     .map((label, idx) => ({
       label,
-      probability: Number((probs[idx] / nTrees).toFixed(4)),
+      probability: Number(rawProbs[idx].toFixed(4)),
     }))
     .sort((a, b) => b.probability - a.probability);
 

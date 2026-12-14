@@ -5,7 +5,9 @@ An **Introduction to AI** full-stack machine learning project that detects probl
 1. **Crop & Foliage Vision Model** (`RandomForestClassifier` trained on 900 labeled crop images across 5 classes using 16 agronomic computer-vision features such as Excess Green Index `ExG`, `GRVI`, `VARI`, chlorosis ratio, necrotic spot ratio, and edge density).
 2. **Site Sensor & Climate Model** (`RandomForestClassifier` trained on 2,400 field telemetry records across 6 site health & risk classes: `Healthy`, `Drought Stress`, `Waterlogging Risk`, `Nutrient Deficiency`, `Fungal Blight Risk`, and `Pest Infestation Risk`).
 
-Both models are trained and benchmarked in Python (`scikit-learn`), exported to lightweight JSON decision trees (`public/models/`), and served in production through a **Next.js App Router** application (`/api/diagnose`) ready for **Vercel** deployment.
+Both models are trained and benchmarked in Python (`scikit-learn`), with the highest-accuracy models (`Logistic Regression` at 97.29% for sensors and `Neural Net MLP` at 98.89% for crop vision) exported to compact JSON ([public/models/](public/models/)) and served in production through a **Next.js App Router** application (`/api/diagnose`) deployed on **Vercel**.
+
+**Live Demo:** https://agri-site-ai.vercel.app
 
 ---
 
@@ -15,16 +17,16 @@ Both models are trained and benchmarked in Python (`scikit-learn`), exported to 
 | Model | Accuracy | Macro Precision | Macro Recall | Macro F1 |
 |---|---:|---:|---:|---:|
 | Decision Tree | 91.04% | 91.13% | 91.04% | 91.05% |
-| Logistic Regression | 97.29% | 97.32% | 97.29% | 97.30% |
+| Logistic Regression (Exported) | 97.29% | 97.32% | 97.29% | 97.30% |
 | Neural Net (MLP) | 96.88% | 96.89% | 96.88% | 96.88% |
-| Random Forest (Exported) | 96.04% | 96.12% | 96.04% | 96.06% |
+| Random Forest | 96.04% | 96.12% | 96.04% | 96.06% |
 
 ### Crop Image Vision Pipeline (900 images: 720 train / 180 test)
 | Model | Accuracy | Macro Precision | Macro Recall | Macro F1 |
 |---|---:|---:|---:|---:|
 | Decision Tree | 97.78% | 98.00% | 97.78% | 97.80% |
-| Neural Net (MLP) | 98.89% | 98.95% | 98.89% | 98.90% |
-| Random Forest (Exported) | 97.78% | 97.81% | 97.78% | 97.78% |
+| Neural Net (MLP, Exported) | 98.89% | 98.95% | 98.89% | 98.90% |
+| Random Forest | 97.78% | 97.81% | 97.78% | 97.78% |
 
 Evaluation plots (`model_comparison.png`, `sensor_confusion_matrix.png`, `image_confusion_matrix.png`) are generated in `ml/artifacts/`.
 

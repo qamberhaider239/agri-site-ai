@@ -1,0 +1,20 @@
+# Dependencies & virtualenvs
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Next.js build & Vercel
+.next/
+out/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+
+# Regenerable raw image dataset (run `python ml/generate_datasets.py` to recreate 900 PNGs)
+data/images/
+
+# Environment & OS
+.env*
+.DS_Store
+Thumbs.db

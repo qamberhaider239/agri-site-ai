@@ -1,0 +1,225 @@
+{
+  "sensor_pipeline": {
+    "dataset_rows": 2400,
+    "train_rows": 1920,
+    "test_rows": 480,
+    "features": [
+      "soil_moisture",
+      "soil_ph",
+      "nitrogen_ppm",
+      "phosphorus_ppm",
+      "potassium_ppm",
+      "temperature_c",
+      "humidity_pct",
+      "rainfall_mm"
+    ],
+    "classes": [
+      "Healthy",
+      "Drought Stress",
+      "Waterlogging Risk",
+      "Nutrient Deficiency",
+      "Fungal Blight Risk",
+      "Pest Infestation Risk"
+    ],
+    "models": [
+      {
+        "name": "Decision Tree",
+        "accuracy": 0.9104,
+        "precision_macro": 0.9113,
+        "recall_macro": 0.9104,
+        "f1_macro": 0.9105
+      },
+      {
+        "name": "Logistic Regression",
+        "accuracy": 0.9729,
+        "precision_macro": 0.9732,
+        "recall_macro": 0.9729,
+        "f1_macro": 0.973
+      },
+      {
+        "name": "Neural Net (MLP)",
+        "accuracy": 0.9688,
+        "precision_macro": 0.9689,
+        "recall_macro": 0.9688,
+        "f1_macro": 0.9688
+      },
+      {
+        "name": "Random Forest",
+        "accuracy": 0.9604,
+        "precision_macro": 0.9612,
+        "recall_macro": 0.9604,
+        "f1_macro": 0.9606
+      }
+    ],
+    "best_model": "Logistic Regression",
+    "feature_importances": {
+      "soil_moisture": 0.1788,
+      "soil_ph": 0.0217,
+      "nitrogen_ppm": 0.1503,
+      "phosphorus_ppm": 0.073,
+      "potassium_ppm": 0.0892,
+      "temperature_c": 0.1173,
+      "humidity_pct": 0.1932,
+      "rainfall_mm": 0.1766
+    },
+    "confusion_matrix": [
+      [
+        78,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        80,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        76,
+        0,
+        4,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        80,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        3,
+        0,
+        77,
+        0
+      ],
+      [
+        4,
+        0,
+        0,
+        0,
+        0,
+        76
+      ]
+    ]
+  },
+  "image_pipeline": {
+    "dataset_images": 900,
+    "train_images": 720,
+    "test_images": 180,
+    "features": [
+      "mean_r",
+      "mean_g",
+      "mean_b",
+      "std_r",
+      "std_g",
+      "std_b",
+      "exg_mean",
+      "exg_std",
+      "green_ratio",
+      "yellow_ratio",
+      "brown_dark_ratio",
+      "pale_dry_ratio",
+      "edge_density",
+      "spot_contrast",
+      "grvi",
+      "vari"
+    ],
+    "classes": [
+      "healthy_crop",
+      "leaf_blight_fungal",
+      "nutrient_deficiency_chlorosis",
+      "pest_damage",
+      "drought_wilting"
+    ],
+    "models": [
+      {
+        "name": "Decision Tree",
+        "accuracy": 0.9778,
+        "precision_macro": 0.98,
+        "recall_macro": 0.9778,
+        "f1_macro": 0.978
+      },
+      {
+        "name": "Neural Net (MLP)",
+        "accuracy": 0.9889,
+        "precision_macro": 0.9895,
+        "recall_macro": 0.9889,
+        "f1_macro": 0.989
+      },
+      {
+        "name": "Random Forest",
+        "accuracy": 0.9778,
+        "precision_macro": 0.9781,
+        "recall_macro": 0.9778,
+        "f1_macro": 0.9778
+      }
+    ],
+    "best_model": "Neural Net (MLP)",
+    "feature_importances": {
+      "mean_r": 0.0132,
+      "mean_g": 0.0102,
+      "mean_b": 0.0099,
+      "std_r": 0.0642,
+      "std_g": 0.0375,
+      "std_b": 0.0281,
+      "exg_mean": 0.0876,
+      "exg_std": 0.1081,
+      "green_ratio": 0.085,
+      "yellow_ratio": 0.0907,
+      "brown_dark_ratio": 0.01,
+      "pale_dry_ratio": 0.0,
+      "edge_density": 0.2008,
+      "spot_contrast": 0.0668,
+      "grvi": 0.104,
+      "vari": 0.0839
+    },
+    "confusion_matrix": [
+      [
+        36,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        35,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        36,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        36,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        35
+      ]
+    ]
+  }
+}

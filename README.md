@@ -2,10 +2,10 @@
 
 An **Introduction to AI** full-stack machine learning project that detects problems in agricultural sites using **two complementary AI models**:
 
-1. **Crop & Foliage Vision Model** (`RandomForestClassifier` trained on 900 labeled crop images across 5 classes using 16 agronomic computer-vision features such as Excess Green Index `ExG`, `GRVI`, `VARI`, chlorosis ratio, necrotic spot ratio, and edge density).
-2. **Site Sensor & Climate Model** (`RandomForestClassifier` trained on 2,400 field telemetry records across 6 site health & risk classes: `Healthy`, `Drought Stress`, `Waterlogging Risk`, `Nutrient Deficiency`, `Fungal Blight Risk`, and `Pest Infestation Risk`).
+1. **Crop & Foliage Vision Model (PyTorch CNN + CAM Localization)** (`Conv2D -> BatchNorm -> ReLU -> MaxPool` 3-block CNN trained in PyTorch on 900 64×64 RGB crop images, achieving **100.00%** test accuracy and providing **Class Activation Map (CAM)** spatial bounding-box localization of leaf blight, pest holes, chlorosis, and wilting).
+2. **Site Sensor & Climate Model** (`LogisticRegression` trained on 2,400 field telemetry records across 6 site health & risk classes: `Healthy`, `Drought Stress`, `Waterlogging Risk`, `Nutrient Deficiency`, `Fungal Blight Risk`, and `Pest Infestation Risk`).
 
-Both models are trained and benchmarked in Python (`scikit-learn`), with the highest-accuracy models (`Logistic Regression` at 97.29% for sensors and `Neural Net MLP` at 98.89% for crop vision) exported to compact JSON ([public/models/](public/models/)) and served in production through a **Next.js App Router** application (`/api/diagnose`) deployed on **Vercel**.
+Both models are trained and benchmarked in Python (`PyTorch` & `scikit-learn`), exported to compact JSON ([public/models/](public/models/)), and served in production through a **Next.js App Router** application (`/api/diagnose`) deployed on **Vercel**.
 
 **Live Demo:** https://agri-site-ai.vercel.app
 
@@ -25,8 +25,9 @@ Both models are trained and benchmarked in Python (`scikit-learn`), with the hig
 | Model | Accuracy | Macro Precision | Macro Recall | Macro F1 |
 |---|---:|---:|---:|---:|
 | Decision Tree | 97.78% | 98.00% | 97.78% | 97.80% |
-| Neural Net (MLP, Exported) | 98.89% | 98.95% | 98.89% | 98.90% |
+| Neural Net (MLP) | 98.89% | 98.95% | 98.89% | 98.90% |
 | Random Forest | 97.78% | 97.81% | 97.78% | 97.78% |
+| **CNN (PyTorch Conv2D, Active)** | **100.00%** | **100.00%** | **100.00%** | **100.00%** |
 
 Evaluation plots (`model_comparison.png`, `sensor_confusion_matrix.png`, `image_confusion_matrix.png`) are generated in `ml/artifacts/`.
 

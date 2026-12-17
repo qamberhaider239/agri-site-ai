@@ -3,9 +3,11 @@
  */
 
 export const IMAGE_SIZE = 128;
+export const CNN_INPUT_SIZE = 64;
 
 export interface ExtractedImageFeatures {
   vector: number[];
+  cnnRgbBase64: string;
   summary: {
     exgMean: number;
     greenPct: number;
@@ -14,6 +16,31 @@ export interface ExtractedImageFeatures {
     paleDryPct: number;
     edgeDensity: number;
   };
+}
+
+function encodeCnnRgbBase64(img: HTMLImageElement): string {
+  const c = document.createElement("canvas");
+  c.width = CNN_INPUT_SIZE;
+  c.height = CNN_INPUT_SIZE;
+  const ctx = c.getContext("2d");
+  if (!ctx) {
+    throw new Error("Could not initialize 2D canvas context for CNN tensor.");
+  }
+  ctx.drawImage(img, 0, 0, CNN_INPUT_SIZE, CNN_INPUT_SIZE);
+  const rgba = ctx.getImageData(0, 0, CNN_INPUT_SIZE, CNN_INPUT_SIZE).data;
+  const n = CNN_INPUT_SIZE * CNN_INPUT_SIZE;
+  const rgb = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    rgb[i * 3] = rgba[i * 4];
+    rgb[i * 3 + 1] = rgba[i * 4 + 1];
+    rgb[i * 3 + 2] = rgba[i * 4 + 2];
+  }
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < rgb.length; i += chunk) {
+    binary += String.fromCharCode(...rgb.subarray(i, i + chunk));
+  }
+  return btoa(binary);
 }
 
 export async function extractImageFeaturesFromSrc(
@@ -160,8 +187,11 @@ export async function extractImageFeaturesFromSrc(
     vari,
   ];
 
+  const cnnRgbBase64 = encodeCnnRgbBase64(img);
+
   return {
     vector,
+    cnnRgbBase64,
     summary: {
       exgMean: Number(exgMean.toFixed(3)),
       greenPct: Number((greenRatio * 100).toFixed(1)),

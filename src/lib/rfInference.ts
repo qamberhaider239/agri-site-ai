@@ -103,6 +103,21 @@ export interface TrainingSummary {
     best_model: string;
     feature_importances: Record<string, number>;
     confusion_matrix: number[][];
+    cnn_details?: {
+      architecture: string;
+      input_size: number;
+      parameter_count: number;
+      epochs: number;
+      accuracy: number;
+      f1_macro: number;
+      confusion_matrix: number[][];
+      history: {
+        epoch: number;
+        train_loss: number;
+        train_acc: number;
+        test_acc: number;
+      }[];
+    };
   };
 }
 

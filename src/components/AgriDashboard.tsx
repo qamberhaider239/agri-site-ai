@@ -17,6 +17,7 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
+import { CnnLocalization } from "@/lib/cnnInference";
 import {
   ExtractedImageFeatures,
   extractImageFeaturesFromSrc,
@@ -182,6 +183,9 @@ export default function AgriDashboard({ trainingSummary }: Props) {
   const [sensorInput, setSensorInput] = useState<SensorInput>(SENSOR_PRESETS[4].values);
 
   const [imagePrediction, setImagePrediction] = useState<ModelPrediction | null>(null);
+  const [imageLocalization, setImageLocalization] = useState<CnnLocalization | null>(null);
+  const [visionModelType, setVisionModelType] = useState<string>("CNN (PyTorch Conv2D)");
+  const [showOverlay, setShowOverlay] = useState<boolean>(true);
   const [sensorPrediction, setSensorPrediction] = useState<ModelPrediction | null>(null);
   const [combined, setCombined] = useState<CombinedAssessment | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
@@ -201,6 +205,7 @@ export default function AgriDashboard({ trainingSummary }: Props) {
           body: JSON.stringify({
             sensorReading: sensors,
             imageFeatures: feats.vector,
+            cnnRgbBase64: feats.cnnRgbBase64,
           }),
         });
         if (!res.ok) {
@@ -208,10 +213,14 @@ export default function AgriDashboard({ trainingSummary }: Props) {
         }
         const data = (await res.json()) as {
           imagePrediction: ModelPrediction | null;
+          imageLocalization?: CnnLocalization | null;
+          visionModelType?: string;
           sensorPrediction: ModelPrediction | null;
           combined: CombinedAssessment;
         };
         setImagePrediction(data.imagePrediction);
+        setImageLocalization(data.imageLocalization ?? null);
+        if (data.visionModelType) setVisionModelType(data.visionModelType);
         setSensorPrediction(data.sensorPrediction);
         setCombined(data.combined);
       } catch (err) {
@@ -390,22 +399,86 @@ export default function AgriDashboard({ trainingSummary }: Props) {
                         1. Crop &amp; Field Vision Model
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Neural Net (MLP) trained on 900 crop images (16 agronomic CV features)
+                        {visionModelType} • 64×64 RGB Conv2D + CAM problem localization
                       </p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowOverlay((v) => !v)}
+                    className={`text-xs px-2.5 py-1 rounded-lg border transition ${
+                      showOverlay
+                        ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                        : "bg-slate-50 border-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {showOverlay ? "CAM Box: ON" : "CAM Box: OFF"}
+                  </button>
                 </div>
 
                 {/* Upload + Preview */}
                 <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-center">
                   <div className="sm:col-span-2">
-                    <div className="aspect-square rounded-xl border border-slate-200 bg-slate-950/5 overflow-hidden flex items-center justify-center">
+                    <div className="relative aspect-square rounded-xl border border-slate-200 bg-slate-950/5 overflow-hidden flex items-center justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={selectedImageSrc}
                         alt={selectedImageLabel}
                         className="w-full h-full object-cover"
                       />
+                      {showOverlay && imageLocalization && (
+                        <>
+                          <div
+                            className="absolute inset-0 grid pointer-events-none"
+                            style={{
+                              gridTemplateColumns: `repeat(${imageLocalization.gridSize}, minmax(0, 1fr))`,
+                              gridTemplateRows: `repeat(${imageLocalization.gridSize}, minmax(0, 1fr))`,
+                            }}
+                          >
+                            {imageLocalization.heatmap.flatMap((row, ry) =>
+                              row.map((val, rx) => (
+                                <div
+                                  key={`${ry}-${rx}`}
+                                  style={{
+                                    backgroundColor:
+                                      val >= 0.45
+                                        ? imagePrediction?.predictedClass === "healthy_crop"
+                                          ? `rgba(16, 185, 129, ${(val * 0.35).toFixed(2)})`
+                                          : `rgba(244, 63, 94, ${(val * 0.42).toFixed(2)})`
+                                        : "transparent",
+                                  }}
+                                />
+                              ))
+                            )}
+                          </div>
+                          <div
+                            className={`absolute pointer-events-none border-2 rounded-md shadow-sm ${
+                              imagePrediction?.predictedClass === "healthy_crop"
+                                ? "border-emerald-400"
+                                : "border-rose-400"
+                            }`}
+                            style={{
+                              left: `${imageLocalization.bbox.x * 100}%`,
+                              top: `${imageLocalization.bbox.y * 100}%`,
+                              width: `${imageLocalization.bbox.width * 100}%`,
+                              height: `${imageLocalization.bbox.height * 100}%`,
+                            }}
+                          >
+                            {imagePrediction && (
+                              <span
+                                className={`absolute -top-5 left-0 text-[10px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap text-white ${
+                                  imagePrediction.predictedClass === "healthy_crop"
+                                    ? "bg-emerald-600"
+                                    : "bg-rose-600"
+                                }`}
+                              >
+                                {formatClassLabel(imagePrediction.predictedClass).split(" ")[0]}{" "}
+                                {(imagePrediction.confidence * 100).toFixed(0)}%
+                              </span>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5 truncate text-center">
                       Active: {selectedImageLabel}
@@ -690,6 +763,50 @@ export default function AgriDashboard({ trainingSummary }: Props) {
               </div>
             </div>
 
+            {trainingSummary.image_pipeline.cnn_details && (
+              <section className="rounded-2xl bg-white border border-emerald-200/80 p-5 shadow-sm">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                      Deep Learning Vision Model (Active)
+                    </span>
+                    <h3 className="text-lg font-bold text-slate-900 mt-0.5">
+                      PyTorch Conv2D CNN + Class Activation Map (CAM)
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1 font-mono">
+                      {trainingSummary.image_pipeline.cnn_details.architecture}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-center">
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2">
+                      <div className="text-[10px] text-emerald-700 uppercase">Test Acc</div>
+                      <div className="text-base font-bold text-emerald-900">
+                        {(trainingSummary.image_pipeline.cnn_details.accuracy * 100).toFixed(2)}%
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2">
+                      <div className="text-[10px] text-slate-500 uppercase">Macro F1</div>
+                      <div className="text-base font-bold text-slate-900">
+                        {(trainingSummary.image_pipeline.cnn_details.f1_macro * 100).toFixed(2)}%
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2">
+                      <div className="text-[10px] text-slate-500 uppercase">Parameters</div>
+                      <div className="text-base font-bold text-slate-900">
+                        {trainingSummary.image_pipeline.cnn_details.parameter_count.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2">
+                      <div className="text-[10px] text-slate-500 uppercase">Epochs</div>
+                      <div className="text-base font-bold text-slate-900">
+                        {trainingSummary.image_pipeline.cnn_details.epochs}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
             {/* Model Comparison Tables */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {[
@@ -785,7 +902,9 @@ export default function AgriDashboard({ trainingSummary }: Props) {
                 {
                   title: "Image Test Set Confusion Matrix (180 samples)",
                   classes: trainingSummary.image_pipeline.classes,
-                  matrix: trainingSummary.image_pipeline.confusion_matrix,
+                  matrix:
+                    trainingSummary.image_pipeline.cnn_details?.confusion_matrix ??
+                    trainingSummary.image_pipeline.confusion_matrix,
                 },
               ].map((cm) => (
                 <section
